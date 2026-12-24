@@ -4,7 +4,7 @@
 
 LeanTTS is a lightweight streaming text-to-speech model for English and Mandarin Chinese. Give it a short recording and its transcript, and it reads new text in a similar voice. Its 58M-parameter flow generator streams 24 kHz audio on a CPU.
 
-[简体中文](README_zh.md) · [Audio showcase](https://11jo17e.github.io/LeanTTS-demo-page/) · [Hugging Face model card](https://huggingface.co/mrjoker17/LeanTTS) · [CPU benchmark](#cpu-streaming-performance) · [Quickstart](#quickstart) · [Local browser demo](#browser-demo) · [Paper](https://arxiv.org/abs/2612.38755) 
+[简体中文](README_zh.md) · [Audio showcase](https://11jo17e.github.io/LeanTTS-demo-page/) · [Hugging Face model card](https://huggingface.co/mrjoker17/LeanTTS) · [Paper](https://arxiv.org/abs/2612.38755) 
 
 ## CPU streaming performance
 
