@@ -6,10 +6,10 @@ import numpy as np
 import onnxruntime as ort
 import torch
 
-from lean_tts_onnx.torch_model.streaming import CachedChunkFlow
-from lean_tts_onnx.torch_model.checkpoint import FlowCheckpoint
-from lean_tts_onnx.torch_model.dfot_audio import PreprocessedConditions
-from lean_tts_onnx.torch_model.transformer_layers import build_dense_chunk_mask
+from rill_tts_onnx.torch_model.streaming import CachedChunkFlow
+from rill_tts_onnx.torch_model.checkpoint import FlowCheckpoint
+from rill_tts_onnx.torch_model.dfot_audio import PreprocessedConditions
+from rill_tts_onnx.torch_model.transformer_layers import build_dense_chunk_mask
 
 HERE = Path(sys.argv[2]).resolve()
 from unittest.mock import patch
@@ -44,18 +44,6 @@ def refresh(model, prefix, ids, text_f, text_c, lengths, duration):
     cache, attn, conv = build_cache(model, text_f, text_c, lengths, duration)
     cache.refresh(prefix, ids)
     return tuple(t for mod in attn for t in cache.attn_context[mod]) + tuple(cache.conv_context[m] for m in conv)
-
-def flow(model, current, times, ids, text_c, duration, joint_mask, latent_mask, *history):
-    # No graph work depends on projected token features when masks and K/V are inputs.
-    cache, attn, conv = build_cache(model, None, text_c, None, duration)
-    cache.prefix_len = history[0].shape[2]
-    for i, mod in enumerate(attn):
-        cache.attn_context[mod] = history[2*i:2*i+2]
-    cache.conv_context = dict(zip(conv, history[2*len(attn):]))
-    cache.mask_key = (cache.prefix_len, cache.prefix_len + current.shape[1])
-    cache.joint_mask = joint_mask
-    cache.latent_mask = latent_mask
-    return cache.flow(current, times, ids)
 
 def export(name, module, fn, args, inputs, outputs, axes):
     path = HERE / (name + ".onnx")
@@ -106,23 +94,9 @@ def main():
     refresh_ort=export("cache_refresh",g,refresh,(prefix,ids,tf,tc,lengths,dur),
         ["prefix","ids","text_f","text_c","lengths","duration"], names,
         {"prefix":{1:"history"},"ids":{1:"total"},"text_f":{1:"tokens_n"},**axes})
-    cache=refresh(g,prefix,ids,tf,tc,lengths,dur)
-    start=prefix.shape[1]
-    end=ids.shape[1]
-    nt=text.shape[1]
-    joint_ids=torch.cat((torch.where(torch.arange(nt)[None,:]<lengths[:,None],1,0),ids+1),1)
-    jm=build_dense_chunk_mask(joint_ids,end-start,nt+end,current.device,current.dtype,q_start=nt+start)
-    lm=build_dense_chunk_mask(ids,end-start,end,current.device,current.dtype,q_start=start)
-    flow_ort=export("flow_cached", g, flow, (current,times,ids,tc,dur,jm,lm,*cache),
-        ["current","times","ids","text_c","duration","joint_mask","latent_mask"]+names, ["flow"],
-        {"current":{1:"chunk"},"times":{1:"chunk"},"ids":{1:"total"},"joint_mask":{2:"chunk",3:"joint_total"},
-         "latent_mask":{2:"chunk",3:"total"},"flow":{1:"chunk"},**axes})
-    expected=flow(g,current,times,ids,tc,dur,jm,lm,*cache).numpy()
     tf_o,tc_o=proj(text,lengths)
-    kv=refresh_ort(prefix,ids,tf_o,tc_o,lengths,dur)
-    got=flow_ort(current,times,ids,tc_o,dur,jm,lm,*kv)[0]
-    np.testing.assert_allclose(got,expected,rtol=1e-4,atol=1e-4)
-    print("condition, cache, flow single-block parity:",float(np.max(np.abs(got-expected))))
+    for actual,expected in zip(refresh_ort(prefix,ids,tf_o,tc_o,lengths,dur),refresh(g,prefix,ids,tf,tc,lengths,dur),strict=True):
+        np.testing.assert_allclose(actual,expected.numpy(),rtol=1e-4,atol=2e-4)
 
 if __name__ == "__main__":
     with torch.no_grad():

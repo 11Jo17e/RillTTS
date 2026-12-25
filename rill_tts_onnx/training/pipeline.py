@@ -17,7 +17,7 @@ def verify_checkpoint(path):
 
 
 def launch(stage, output, common, **options):
-    argv = [sys.executable, "-u", "-m", f"lean_tts_onnx.training.{stage}", *common,
+    argv = [sys.executable, "-u", "-m", f"rill_tts_onnx.training.{stage}", *common,
             "--output", str(output)]
     for name, value in options.items():
         if value is not None:

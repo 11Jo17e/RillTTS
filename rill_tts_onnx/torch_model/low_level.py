@@ -46,6 +46,12 @@ class CausalChannelLastConv1d(nn.Conv1d):
         )
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
+        if (not self.training and torch.is_inference_mode_enabled()
+                and x.device.type == "cpu" and self.groups == 1
+                and self.stride == self.dilation == (1,) and not torch.onnx.is_in_onnx_export()):
+            padded = F.pad(x, (0, 0, self.total_padding, 0))
+            windows = padded.unfold(1, self.kernel_size[0], 1).flatten(2)
+            return F.linear(windows, self.weight.flatten(1), self.bias)
         x_permuted = x.permute(0, 2, 1)
         out_permuted = super().forward(x_permuted)
         if self.total_padding > 0:

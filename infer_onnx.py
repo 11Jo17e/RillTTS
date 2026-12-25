@@ -1,7 +1,7 @@
 """Run CPU ONNX inference or verify a model bundle."""
 import sys
 
-from lean_tts_onnx.cli import main
+from rill_tts_onnx.cli import main
 
 
 if __name__ == "__main__":

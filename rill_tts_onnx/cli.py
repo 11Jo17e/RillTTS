@@ -11,7 +11,7 @@ from .bundle import read_bundle
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(prog="lean-tts")
+    parser = argparse.ArgumentParser(prog="rill-tts")
     commands = parser.add_subparsers(dest="command", required=True)
     verify = commands.add_parser("verify", help="Verify a model bundle's SHA-256 checksums")
     verify.add_argument("--model", required=True, type=Path)
@@ -32,16 +32,16 @@ def main(argv=None):
         else:
             infer(args)
     except (OSError, ValueError, RuntimeError) as error:
-        parser.exit(1, f"lean-tts: {error}\n")
+        parser.exit(1, f"rill-tts: {error}\n")
 
 
 def infer(args):
-    from .runtime import LeanTTS
+    from .runtime import RillTTS
 
     output = None if args.output == "-" else Path(args.output)
     if output is not None and output.exists():
         raise FileExistsError(f"Output already exists: {output}")
-    model = LeanTTS(args.model, threads=args.threads)
+    model = RillTTS(args.model, threads=args.threads)
     chunks = model.stream(
         args.reference_audio, args.reference_text, args.text, seconds=args.seconds, seed=args.seed,
     )
@@ -79,7 +79,7 @@ def write_stream(chunks, destination, sample_rate, preset):
 
         write_chunks(write_pcm)
     else:
-        with NamedTemporaryFile(dir=output.parent, prefix=".lean-tts-", suffix=".wav") as temp:
+        with NamedTemporaryFile(dir=output.parent, prefix=".rill-tts-", suffix=".wav") as temp:
             with sf.SoundFile(temp, mode="w", samplerate=sample_rate, channels=1,
                               subtype="PCM_16", format="WAV") as wav:
                 write_chunks(wav.write)

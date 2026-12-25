@@ -9,7 +9,7 @@ from the reference transcript.
 ## Verify a model bundle
 
 ```bash
-python infer_onnx.py verify --model ./models/leantts
+python infer_onnx.py verify --model ./models/rilltts
 ```
 
 Keep the files in each [ONNX bundle](model-bundle.md) together. A full-precision
@@ -22,9 +22,9 @@ standard output. The Python API yields mono float32 arrays at the same sample
 rate.
 
 ```python
-from lean_tts_onnx.runtime import LeanTTS
+from rill_tts_onnx.runtime import RillTTS
 
-model = LeanTTS("./models/leantts", threads=4)
+model = RillTTS("./models/rilltts", threads=4)
 for pcm in model.stream(
     "reference.wav",
     "This is what I said in the clip.",
@@ -48,8 +48,8 @@ Add `--device cuda` to run the PyTorch model on a GPU.
 
 ```bash
 python -m pip install ".[training]"
-python infer_torch.py --checkpoint ./checkpoints/leantts.pt \
-  --codec-dir ./models/leantts --reference-audio ./reference.wav \
+python infer_torch.py --checkpoint ./checkpoints/rilltts.pt \
+  --codec-dir ./models/rilltts --reference-audio ./reference.wav \
   --reference-text "This is what I said in the clip." \
   --text "Shall we meet tomorrow morning?" --output generated.wav
 ```
@@ -61,8 +61,8 @@ codec directory. The output directory must be new and its parent must exist.
 
 ```bash
 python -m pip install ".[training,export]"
-bash export_onnx.sh ./checkpoints/leantts.pt ./models/codec ./models/leantts base8
-bash export_onnx.sh ./checkpoints/leantts-4step.pt ./models/codec ./models/leantts-4step dmd4
+bash export_onnx.sh ./checkpoints/rilltts.pt ./models/codec ./models/rilltts base8
+bash export_onnx.sh ./checkpoints/rilltts-4step.pt ./models/codec ./models/rilltts-4step dmd4
 ```
 
 See [export validation](onnx-validation.md) to compare the resulting audio

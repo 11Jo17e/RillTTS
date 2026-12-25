@@ -69,7 +69,7 @@ def summarize(rows):
 
 
 def main():
-    from lean_tts_onnx.runtime import LeanTTS
+    from rill_tts_onnx.runtime import RillTTS
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--manifest", type=Path, required=True)
@@ -88,13 +88,13 @@ def main():
 
     requests = read_requests(args.manifest)
     if args.checkpoint:
-        from lean_tts_onnx.torch_model.inference import TorchTTS
+        from rill_tts_onnx.torch_model.inference import TorchTTS
 
         model = TorchTTS(args.checkpoint, args.model, threads=args.threads)
         backend = "pytorch-generator-onnx-redae"
         settings = {"steps": model.steps, "guided": model.guided}
     else:
-        model = LeanTTS(args.model, threads=args.threads)
+        model = RillTTS(args.model, threads=args.threads)
         backend = "onnx"
         settings = {
             key: model.config[key]

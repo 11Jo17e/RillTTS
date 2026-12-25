@@ -8,7 +8,7 @@ import onnxruntime as ort
 from scipy.signal import resample_poly
 import soundfile as sf
 
-from .bundle import GRAPHS, read_bundle
+from .bundle import GRAPHS, STREAM_GRAPHS, read_bundle
 from .tokenizer import Tokenizer, has_han
 
 
@@ -50,7 +50,7 @@ def _estimate_seconds(reference_seconds, reference_text, text):
     return float(np.clip(estimate, 2, 30))
 
 
-class LeanTTS:
+class RillTTS:
     def __init__(self, model_dir, *, threads=4, verify=False):
         if threads < 1:
             raise ValueError("threads must be positive")
@@ -59,13 +59,18 @@ class LeanTTS:
         self.sample_rate = self.config["sample_rate"]
         self.tokenizer = Tokenizer(model_dir / "vocab.txt", self.config["max_tokens"])
         self.graph = {}
-        for name in GRAPHS:
+        self.fast = self.config["schema_version"] == 2
+        if self.fast:
+            self.rot = np.load(model_dir/"rotations.npy",allow_pickle=False)
+            if self.rot.shape!=(1,768,16,2,2) or self.rot.dtype!=np.float32:
+                raise ValueError("Invalid rotary table")
+        for name in (STREAM_GRAPHS if self.fast else GRAPHS):
             options = ort.SessionOptions()
             options.intra_op_num_threads = threads
             options.inter_op_num_threads = 1
             options.add_session_config_entry("session.inter_op.allow_spinning", "0")
             # Only the flow graph runs repeatedly within a single sampling loop.
-            if name != "flow_precomputed":
+            if name not in ("flow_precomputed","flow_step","flow_commit"):
                 options.add_session_config_entry("session.intra_op.allow_spinning", "0")
             self.graph[name] = _Graph(model_dir / (name + ".onnx"), options)
 
@@ -138,6 +143,9 @@ class LeanTTS:
             prefix[2] = 0
 
         text_f, text_c = self.graph["condition"].run(text=text_feat, lengths=lengths)
+        if self.fast:
+            yield from self._stream_fast(prefix,text_f,text_c,lengths,noise,samples)
+            return
         text_ids = (np.arange(text_f.shape[1])[None] < lengths[:, None]).astype(np.int64)
         duration = np.full(branches, total / fps, dtype=np.float32)
         step_times = np.broadcast_to(np.arange(steps, dtype=np.float32) / steps, (branches, steps))
@@ -190,3 +198,66 @@ class LeanTTS:
                     cache[key] = value
             start, end = end, min(end + later, total)
             ids = _chunk_ids(prefix_frames, end, branches, first, later)
+
+    def _stream_fast(self,prefix,text_f,text_c,lengths,noise,samples):
+        c=self.config
+        branches,steps=c["branches"],c["steps"]
+        hop=c["hop_length"]
+        start=prefix_frames=prefix.shape[1]
+        total=start+noise.shape[1]
+        nt=text_f.shape[1]
+        text_ok=np.arange(nt)[None,:]<lengths[:,None]
+        mask=np.pad(text_ok,((0,0),(0,total)),constant_values=True)
+        duration=np.full(branches,total*hop/self.sample_rate,dtype=np.float32)
+        times=np.tile(np.arange(steps+1,dtype=np.float32)/steps,(branches,1))
+        g,t,d=self.graph["sampling_conditions"].run(text_c=text_c,duration=duration,step_times=times)
+        mods=[]
+        for i in range(steps+1):
+            layers=self.graph["modulations"].run(global_c=g,step_c=np.ascontiguousarray(t[:,i:i+1]),duration_c=d)
+            values={f"m{j}_{k}":np.ascontiguousarray(part) for j,layer in enumerate(layers[:-1])
+                    for k,part in enumerate(np.split(layer,6,axis=-1))}
+            values["lshift"],values["lscale"]=np.split(layers[-1],2,axis=-1)
+            mods.append(values)
+
+        first,later=c["first_chunk"],c["later_chunk"]
+        ids=_chunk_ids(start,min(start+first,total),branches,first,later)
+        refresh=self.graph["cache_refresh"]
+        state=dict(zip(refresh.outputs,refresh.run(prefix=prefix,ids=ids,text_f=text_f,
+                        text_c=text_c,lengths=lengths,duration=duration)))
+        # Schema 2 has two joint blocks followed by six audio-only blocks.
+        history={}
+        for i in range(8):
+            for name in ("key","value"):
+                value=state[f"kv_{i}_{name}"]
+                if i<2:
+                    value=np.concatenate((state[f"kv_{8+i}_{name}"],value),axis=2)
+                history[f"{name[0]}{i}"]=value
+        for i,width in enumerate([6]*4+[2]*32+[6]):
+            a=state[f"conv_{i}"]
+            history[f"c{i}"]=np.pad(a,((0,0),(max(0,width-a.shape[1]),0),(0,0))) if a.shape[1]<width else a
+        step=self.graph["flow_step"]
+        commit=self.graph["flow_commit"]
+        while start<total:
+            end=min(start+(first if start==prefix_frames else later),total)
+            common=dict(history,rot=self.rot[:,start:end],mask=np.ascontiguousarray(mask[:,None,None,:nt+end]))
+            x=noise[:,start-prefix_frames:end-prefix_frames].copy()
+            for params in mods[:-1]:
+                velocity=step.run(x=np.repeat(x,branches,axis=0),**common,**params)[0]
+                if branches==3:
+                    both,no_text,no_ref=velocity
+                    velocity=no_text+c["text_cfg"]*(both-no_text)+c["speech_cfg"]*(both-no_ref)
+                x=x+velocity/steps
+            pcm=self.graph["redae_decoder"].run(latent=x)[0].reshape(-1)
+            count=min(samples,(end-prefix_frames)*hop)-(start-prefix_frames)*hop
+            if len(pcm)<count:
+                pcm=np.pad(pcm,(0,count-len(pcm)))
+            yield pcm[:count]
+            if end<total:
+                new=commit.run(x=np.repeat(x,branches,axis=0),**common,**mods[-1])
+                for name,value in zip(commit.outputs,new):
+                    if name.startswith("ctx"):
+                        history["c"+name[3:]]=value
+                    else:
+                        key=name[1:]
+                        history[key]=np.concatenate((history[key],value),axis=2)
+            start=end

@@ -1,6 +1,6 @@
-# LeanTTS training and distillation
+# RillTTS training and distillation
 
-The PyTorch text encoder and generator live under `lean_tts_onnx.torch_model`. The [base configuration](../configs/hanzi384.yaml) matches the width-384, depth-8 Hanzi model. The example retains the 400-utterance cap and 40,000-frame budget per GPU. The trainer buckets by sequence length, learns from the original flow-matching task and a clean-reference-prefix task, and applies independent text and reference dropout as specified by the model recipe.
+The PyTorch text encoder and generator live under `rill_tts_onnx.torch_model`. The [base configuration](../configs/hanzi384.yaml) matches the width-384, depth-8 Hanzi model. The example retains the 400-utterance cap and 40,000-frame budget per GPU. The trainer buckets by sequence length, learns from the original flow-matching task and a clean-reference-prefix task, and applies independent text and reference dropout as specified by the model recipe.
 
 ## Base training
 

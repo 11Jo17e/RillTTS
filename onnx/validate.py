@@ -30,8 +30,8 @@ def compare(expected, actual, samples, max_rmse):
 def main():
     import torch
 
-    from lean_tts_onnx.runtime import LeanTTS
-    from lean_tts_onnx.torch_model.inference import TorchTTS
+    from rill_tts_onnx.runtime import RillTTS
+    from rill_tts_onnx.torch_model.inference import TorchTTS
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--model", required=True)
@@ -47,7 +47,7 @@ def main():
     if not all(math.isfinite(x) and x > 0 for x in (args.seconds, args.max_pcm_rmse)):
         parser.error("seconds and max-pcm-rmse must be positive and finite")
 
-    exported = LeanTTS(args.model, threads=args.threads)
+    exported = RillTTS(args.model, threads=args.threads)
     config = exported.config
     baseline = TorchTTS(args.checkpoint, args.model, threads=args.threads, steps=config["steps"])
     if baseline.guided != (config["branches"] == 3):

@@ -14,7 +14,7 @@ python prepare_data.py encode --manifest ./audio/train.jsonl \
   --output ./data/train
 ```
 
-The command reads each clip as mono at 24 kHz, runs the exported RedAE encoder and writes raw FP16 latent shards. The graph emits normalized latents, so the command uses the supplied means and standard deviations to recover the raw values before saving. The bundled statistics are for the RedAE graphs used by both Lean TTS presets. The command checks the encoder hash against those statistics. Use matching statistics when supplying your own encoder.
+The command reads each clip as mono at 24 kHz, runs the exported RedAE encoder and writes raw FP16 latent shards. The graph emits normalized latents, so the command uses the supplied means and standard deviations to recover the raw values before saving. The bundled statistics are for the RedAE graphs used by both Rill TTS presets. The command checks the encoder hash against those statistics. Use matching statistics when supplying your own encoder.
 
 Run the command again on a separate manifest if you want a validation split. Both splits use the same normalization statistics. The default limit is 768 latent frames per clip at 25 Hz. Supply clips within the expected frame budget before encoding.
 

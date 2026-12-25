@@ -1,1 +1,1 @@
-lean_tts_onnx/torch_model/vocab.txt -text whitespace=-blank-at-eol
+rill_tts_onnx/torch_model/vocab.txt -text whitespace=-blank-at-eol

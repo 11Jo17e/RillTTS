@@ -1,4 +1,4 @@
-"""Local browser demo that streams PCM from LeanTTS."""
+"""Local browser demo that streams PCM from RillTTS."""
 import argparse
 import asyncio
 from base64 import b64encode
@@ -11,7 +11,7 @@ from pathlib import Path
 from secrets import token_urlsafe
 from time import monotonic, perf_counter
 
-from .runtime import LeanTTS
+from .runtime import RillTTS
 from .tokenizer import normalize_chinese_punctuation
 
 MAX_UPLOAD_BYTES = 32 * 1024 * 1024
@@ -145,7 +145,7 @@ def create_demo(model, transcribe=None):
                 except ValueError as error:
                     yield json.dumps({"error": str(error)}) + "\n"
                 except Exception:
-                    logging.getLogger(__name__).exception("LeanTTS demo synthesis failed")
+                    logging.getLogger(__name__).exception("RillTTS demo synthesis failed")
                     yield '{"error":"Synthesis failed. Check that the reference is a supported audio file."}\n'
                 finally:
                     if chunks is not None:
@@ -183,7 +183,7 @@ def warm_up(model):
 
 
 def main():
-    parser = argparse.ArgumentParser(prog="lean-tts-demo")
+    parser = argparse.ArgumentParser(prog="rill-tts-demo")
     parser.add_argument("--model", required=True, type=Path, help="Path to a complete model bundle")
     parser.add_argument("--threads", type=int, default=4)
     parser.add_argument("--whisper-model", type=Path, help="Optional local Whisper model directory")
@@ -196,8 +196,8 @@ def main():
         import uvicorn
     except ImportError as error:
         parser.exit(1, f"Install the demo extra with python -m pip install '.[demo]' ({error}).\n")
-    model = LeanTTS(args.model, threads=args.threads)
-    print("Preparing LeanTTS for the first request...", flush=True)
+    model = RillTTS(args.model, threads=args.threads)
+    print("Preparing RillTTS for the first request...", flush=True)
     started = perf_counter()
     warm_up(model)
     print(f"Warm-up finished in {perf_counter() - started:.2f} s.", flush=True)

@@ -7,8 +7,8 @@ import unittest
 import numpy as np
 
 from cpuRTF_benchmark import read_requests, summarize
-from lean_tts_onnx.runtime import _chunk_ids
-from lean_tts_onnx.tokenizer import normalize_chinese_punctuation, tokenize
+from rill_tts_onnx.runtime import _chunk_ids
+from rill_tts_onnx.tokenizer import normalize_chinese_punctuation, tokenize
 
 
 compare = runpy.run_path(str(Path(__file__).resolve().parents[1] / "onnx/validate.py"))["compare"]

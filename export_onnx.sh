@@ -23,11 +23,9 @@ export PYTHONDONTWRITEBYTECODE=1 CUDA_VISIBLE_DEVICES=
 unset ONNX_REUSE
 py="${PYTHON:-python}"
 "$py" "$here/onnx/export.py" "$checkpoint" "$work" "$branches"
-"$py" "$here/onnx/export_append.py" "$checkpoint" "$work" "$branches"
-"$py" "$here/onnx/export_precomputed.py" "$checkpoint" "$work" "$branches" "$steps"
-rm "$work/flow_cached.onnx"
+"$py" "$here/onnx/export_stream.py" "$checkpoint" "$work" "$branches" "$steps"
 cp "$codec/"{redae_encoder,redae_decoder}.onnx "$work/"
-vocab="$("$py" -c 'from lean_tts_onnx.torch_model.text_encoder import VOCAB_PATH; print(VOCAB_PATH)')"
+vocab="$("$py" -c 'from rill_tts_onnx.torch_model.text_encoder import VOCAB_PATH; print(VOCAB_PATH)')"
 cp "$vocab" "$work/"
 "$py" "$here/onnx/make_manifest.py" "$work" "$4" "$(basename "$checkpoint")"
 cp "$here/"{LICENSE,MODEL_LICENSE.md,THIRD_PARTY_NOTICES.md} "$work/"

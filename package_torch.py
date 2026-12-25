@@ -6,7 +6,7 @@ from tempfile import NamedTemporaryFile
 
 import torch
 
-from lean_tts_onnx.torch_model.checkpoint import load_ema_checkpoint
+from rill_tts_onnx.torch_model.checkpoint import load_ema_checkpoint
 
 
 def main():
@@ -26,7 +26,7 @@ def main():
     payload["config"] = config
     if "distillation" in state:
         payload["distillation"] = state["distillation"]
-    with NamedTemporaryFile(dir=args.output.parent, prefix=".lean-tts-weights-") as temp:
+    with NamedTemporaryFile(dir=args.output.parent, prefix=".rill-tts-weights-") as temp:
         torch.save(payload, temp)
         temp.flush()
         os.fsync(temp.fileno())

@@ -3,9 +3,9 @@ requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "lean-tts-onnx"
+name = "rill-tts-onnx"
 version = "0.3.1"
-description = "LeanTTS text-to-speech inference, training and distillation"
+description = "RillTTS text-to-speech inference, training and distillation"
 readme = "README.md"
 license = "Apache-2.0 AND MIT"
 license-files = ["LICENSE", "MODEL_LICENSE.md", "THIRD_PARTY_NOTICES.md", "licenses/*.txt"]
@@ -25,19 +25,19 @@ training = ["torch>=2.7,<3", "einops>=0.8,<1", "PyYAML>=6,<7"]
 export = ["onnx>=1.16,<2"]
 
 [project.scripts]
-lean-tts = "lean_tts_onnx.cli:main"
-lean-tts-demo = "lean_tts_onnx.demo:main"
-lean-tts-torch = "lean_tts_onnx.torch_model.inference:main"
-lean-tts-encode-data = "lean_tts_onnx.training.prepare_data:encode_main"
-lean-tts-prepare-data = "lean_tts_onnx.training.prepare_data:index_main"
-lean-tts-dmd = "lean_tts_onnx.training.pipeline:main"
+rill-tts = "rill_tts_onnx.cli:main"
+rill-tts-demo = "rill_tts_onnx.demo:main"
+rill-tts-torch = "rill_tts_onnx.torch_model.inference:main"
+rill-tts-encode-data = "rill_tts_onnx.training.prepare_data:encode_main"
+rill-tts-prepare-data = "rill_tts_onnx.training.prepare_data:index_main"
+rill-tts-dmd = "rill_tts_onnx.training.pipeline:main"
 
 [tool.setuptools.packages.find]
-include = ["lean_tts_onnx*"]
+include = ["rill_tts_onnx*"]
 
 [tool.setuptools.package-data]
-"lean_tts_onnx" = ["demo.html"]
-"lean_tts_onnx.torch_model" = ["vocab.txt"]
+"rill_tts_onnx" = ["demo.html"]
+"rill_tts_onnx.torch_model" = ["vocab.txt"]
 
 [tool.setuptools.data-files]
-"share/lean-tts/configs" = ["configs/*.yaml", "configs/*.json"]
+"share/rill-tts/configs" = ["configs/*.yaml", "configs/*.json"]

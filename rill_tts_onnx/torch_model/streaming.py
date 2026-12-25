@@ -62,30 +62,6 @@ class CachedChunkFlow:
             for attn, original in originals.items():
                 attn.pre_attention = original
 
-    @contextmanager
-    def _use_conv_context(self):
-        handles = []
-        lengths = {}
-
-        def pre_hook(module, inputs):
-            x = inputs[0]
-            lengths[module] = x.shape[1]
-            history = self.conv_context.get(module)
-            if history is not None:
-                return (torch.cat((history, x), dim=1),)
-
-        def post_hook(module, inputs, output):
-            return output[:, -lengths[module]:]
-
-        try:
-            for conv in self.convs:
-                handles.append(conv.register_forward_pre_hook(pre_hook))
-                handles.append(conv.register_forward_hook(post_hook))
-            yield
-        finally:
-            for handle in handles:
-                handle.remove()
-
     def refresh(self, prefix, ids, t=1.0):
         """Commit completed frames; t=1 matches the full-prefix sampler."""
         self.prefix_len = prefix.shape[1]
@@ -100,62 +76,6 @@ class CachedChunkFlow:
             return self.model.latent_rot[:, start:end].to(device=device)
         return compute_rope_rotations(end, self.model.hidden_dim // self.model.num_heads,
                                       10000, dtype=torch.float32, device=device)[:, start:end]
-
-    def flow(self, current, t, ids):
-        model = self.model
-        start = self.prefix_len
-        end = start + current.shape[1]
-        if end > ids.shape[1]:
-            raise ValueError('ids must cover the current chunk')
-        if not self.attn_context:
-            # Text K/V are independent of latent frames, so one warmup provides
-            # them for the first chunk. No latent history is used at start=0.
-            self.refresh(current, ids, t=0.0)
-            self.prefix_len = 0
-            self.conv_context.clear()
-        text_f = self.conditions.text_f
-        global_c = model.global_cond_mlp(self.conditions.text_f_c).unsqueeze(1)
-        extended_c = model.t_embed(t) + global_c
-        dur_c = model._duration_c(self.duration, current.shape[0], current.device, current.dtype)
-        if dur_c is not None:
-            extended_c = extended_c + dur_c
-        rot = self._rotations(start, end, current.device)
-        if self.mask_key != (start, end):
-            joint_ids = torch.cat((
-                torch.where(torch.arange(text_f.shape[1], device=current.device)[None, :]
-                            < self.text_len[:, None], 1, 0), ids[:, :end] + 1), dim=1)
-            if self.attention_mode == 'flex' and HAS_FLEX_ATTENTION and current.is_cuda:
-                self.joint_mask = create_mask_with_padding_exclusion(
-                    current.shape[0], model.num_heads, current.shape[1],
-                    text_f.shape[1] + end, joint_ids, current.device,
-                    q_start=text_f.shape[1] + start)
-            else:
-                self.joint_mask = build_dense_chunk_mask(
-                    joint_ids, current.shape[1], text_f.shape[1] + end,
-                    current.device, current.dtype, q_start=text_f.shape[1] + start)
-            self.latent_mask = build_dense_chunk_mask(
-                ids, current.shape[1], end, current.device, current.dtype,
-                q_start=start)
-            self.mask_key = (start, end)
-        with self._use_conv_context():
-            latent = model.audio_input_proj(current)
-            for block in model.joint_blocks:
-                qkv, mod = block.latent_block.pre_attention(latent, extended_c, rot)
-                tk, tv = self.attn_context[block.text_block.attn]
-                pk, pv = self.attn_context[block.latent_block.attn]
-                k = torch.cat((tk, pk[:, :, :start], qkv[1]), dim=2)
-                v = torch.cat((tv, pv[:, :, :start], qkv[2]), dim=2)
-                latent = block.latent_block.post_attention(
-                    latent, attention(qkv[0], k, v, self.joint_mask), mod)
-            for block in model.fused_blocks:
-                qkv, mod = block.pre_attention(latent, extended_c, rot)
-                pk, pv = self.attn_context[block.attn]
-                k = torch.cat((pk[:, :, :start], qkv[1]), dim=2)
-                v = torch.cat((pv[:, :, :start], qkv[2]), dim=2)
-                latent = block.post_attention(latent,
-                                              attention(qkv[0], k, v, self.latent_mask), mod)
-            return model.final_layer(latent, global_c)
-
 
 def chunk_ids_first(prefix_frames, end, chunk_size, first_chunk, device):
     positions = torch.arange(end, device=device)
@@ -181,24 +101,27 @@ def stream_latents(model, reference, text, text_lengths, frames, *, steps, guide
         text = torch.cat((text, torch.zeros_like(text), text))
         text_lengths = torch.cat((text_lengths, torch.ones_like(text_lengths), text_lengths))
     duration = torch.full((branches,), z.shape[1] / 25, device=device)
-    cache = CachedChunkFlow(model, text, text_lengths, duration)
+    from .fast_flow import FastFlow
+
+    cache = FastFlow(model, text, text_lengths, duration)
+    history = reference.expand(branches, -1, -1).clone()
+    if guided:
+        history[2].zero_()
+    ids = chunk_ids_first(prefix, prefix, model.chunk_size, 8, device)
+    cache.refresh(history, ids.expand(branches, -1))
+    cache.prepare(z.shape[1], steps)
     start = prefix
     while start < z.shape[1]:
-        size = 8 if start == prefix else model.chunk_size
-        end = min(start + size, z.shape[1])
+        end = min(start + (8 if start == prefix else model.chunk_size), z.shape[1])
         current = z[:, start:end].clone()
-        ids = chunk_ids_first(prefix, end, model.chunk_size, 8, device).expand(branches, -1)
-        history = z[:, :start].expand(branches, -1, -1).clone()
-        if guided:
-            history[2, :prefix] = 0
-        cache.refresh(history, ids)
         for step in range(steps):
-            t = torch.full((branches, end - start), step / steps, device=device)
-            velocity = cache.flow(current.expand(branches, -1, -1), t, ids)
+            velocity = cache.advance(current.expand(branches, -1, -1), step)
             if guided:
                 both, no_text, no_reference = velocity.chunk(3)
                 velocity = no_text + 5 * (both - no_text) + 2 * (both - no_reference)
             current = current + velocity / steps
-        z[:, start:end] = current
-        start = end
         yield current
+        if end < z.shape[1]:
+            # Commit clean features only after the caller receives this block.
+            cache.advance(current.expand(branches, -1, -1), steps)
+        start = end

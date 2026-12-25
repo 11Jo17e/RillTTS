@@ -4,7 +4,7 @@ from time import perf_counter
 
 import soundfile as sf
 
-from lean_tts_onnx.runtime import LeanTTS
+from rill_tts_onnx.runtime import RillTTS
 
 
 def main():
@@ -18,7 +18,7 @@ def main():
     parser.add_argument("--threads", type=int, default=4)
     args = parser.parse_args()
 
-    model = LeanTTS(args.model, threads=args.threads)
+    model = RillTTS(args.model, threads=args.threads)
     chunks = model.stream(args.reference_audio, args.reference_text, args.text, seconds=args.seconds)
     with open(args.output, "xb") as file, sf.SoundFile(
         file, mode="w", samplerate=model.sample_rate, channels=1, subtype="PCM_16", format="WAV"

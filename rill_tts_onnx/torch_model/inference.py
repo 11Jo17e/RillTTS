@@ -76,7 +76,7 @@ def main():
                               seed=args.seed)
         write_stream(blocks, args.output, model.sample_rate, f"torch-{model.steps}step")
     except (OSError, RuntimeError, ValueError) as error:
-        parser.exit(1, f"lean-tts-torch: {error}\n")
+        parser.exit(1, f"rill-tts-torch: {error}\n")
 
 
 if __name__ == "__main__":
