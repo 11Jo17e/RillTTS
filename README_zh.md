@@ -19,21 +19,6 @@ RillTTS 是面向中文和英文的轻量流式语音合成模型。给它一段
 
 ONNX Runtime 使用 4 个 CPU 线程，预热 5 条请求后测了 109 条。RTF 是总计时除以输出音频总时长。TTFA 计时到服务端首段 PCM 就绪。排除注册时，计时在参考音频读取、重采样和可复用音色特征提取之后开始。两个版本的首块均为 8 帧，对应最多 320 ms 音频，后续每块最多 32 帧。
 
-<details>
-<summary>论文中的 PyTorch 测速和基线对照</summary>
-
-论文在 Intel Xeon Gold 6326 的 4 个物理核上，用相同的 109 条中英文请求测速。单路推理，预热 5 条请求，排除参考音频注册。RillTTS 采用 PyTorch FP32，基线使用各自的官方 CPU 配置。
-
-| 系统 | RTF ↓ | TTFA P50 ↓ | TTFA P95 ↓ |
-| --- | ---: | ---: | ---: |
-| RillTTS 8 步 | 0.669 | 467 ms | 525 ms |
-| RillTTS 4 步（DMD） | 0.274 | 199 ms | 216 ms |
-| M5-TTS | 1.066 | 548 ms | 587 ms |
-| MOSS-TTS-Nano | 1.516 | 234 ms | 277 ms |
-| Hojo-TTS-Light | 0.715 | — | — |
-| Audio8-TTS Preview | 6.339 | 4,700 ms | 5,797 ms |
-
-</details>
 
 ## 合成质量
 
