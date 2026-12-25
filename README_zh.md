@@ -4,7 +4,7 @@
 
 RillTTS 是面向中文和英文的轻量流式语音合成模型。给它一段参考录音和对应的文字，就能用相近的声音朗读新文本。58M 参数的流匹配生成器可在 CPU 上流式输出 24 kHz 音频。
 
-[English](README.md) · [在线样本试听](https://11jo17e.github.io/LeanTTS-demo-page/) · [Hugging Face 模型卡](https://huggingface.co/mrjoker17/LeanTTS) · [CPU 测速](#cpu-测速) · [快速开始](#快速开始) · [本地网页体验](#网页体验)
+[English](README.md) · [在线样本试听](https://11jo17e.github.io/RillTTS-demo-page/) · [Hugging Face 模型卡](https://huggingface.co/mrjoker17/LeanTTS) 
 
 ## CPU 测速
 
@@ -48,8 +48,8 @@ ONNX Runtime 使用 4 个 CPU 线程，预热 5 条请求后测了 109 条。RTF
 
 | 模型 | 适用场景 | ONNX 下载 |
 | --- | --- | --- |
-| **RillTTS 8 步版** | 标准模型，适合初次使用。 | [rilltts-base](https://huggingface.co/mrjoker17/LeanTTS/tree/main/leantts-base) |
-| **RillTTS 4 步版（DMD）** | 蒸馏得到的版本，适合希望更快生成语音的应用。 | [rilltts-dmd4](https://huggingface.co/mrjoker17/LeanTTS/tree/main/leantts-dmd4) |
+| **RillTTS 8 步版** | 标准模型，适合初次使用。 | [rilltts-base](https://huggingface.co/mrjoker17//tree/main/-base) |
+| **RillTTS 4 步版（DMD）** | 蒸馏得到的版本，适合希望更快生成语音的应用。 | [rilltts-dmd4](https://huggingface.co/mrjoker17//tree/main/-dmd4) |
 
 请下载所选版本的完整目录，保留其中的清单、词表和编解码图。
 
