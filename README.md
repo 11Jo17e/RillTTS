@@ -19,21 +19,6 @@ With the voice reference already prepared, **RillTTS 4-Step reaches 172.4 ms med
 
 ONNX Runtime was measured on 109 requests, with four CPU threads and five warm-up requests. RTF divides total measured wall time by emitted audio duration. TTFA ends when the first server-side PCM block is ready. With registration excluded, timing starts after reference audio loading, resampling, and reusable voice feature extraction. Both presets use a first chunk of 8 latent frames, which represents up to 320 ms of speech, followed by chunks of up to 32 frames.
 
-<details>
-<summary>PyTorch paper benchmark and baselines</summary>
-
-The paper uses the same 109 English and Mandarin requests on four physical Intel Xeon Gold 6326 cores, one request at a time, with five warm-up requests. Reference registration is excluded. RillTTS runs in PyTorch FP32 and the baselines use their official CPU configurations.
-
-| System | RTF ↓ | TTFA P50 ↓ | TTFA P95 ↓ |
-| --- | ---: | ---: | ---: |
-| RillTTS 8-Step | 0.669 | 467 ms | 525 ms |
-| RillTTS 4-Step (DMD) | 0.274 | 199 ms | 216 ms |
-| M5-TTS | 1.066 | 548 ms | 587 ms |
-| MOSS-TTS-Nano | 1.516 | 234 ms | 277 ms |
-| Hojo-TTS-Light | 0.715 | — | — |
-| Audio8-TTS Preview | 6.339 | 4,700 ms | 5,797 ms |
-
-</details>
 
 ## Speech quality
 
