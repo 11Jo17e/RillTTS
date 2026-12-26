@@ -4,7 +4,7 @@
 
 RillTTS 是面向中文和英文的轻量流式语音合成模型。给它一段参考录音和对应的文字，就能用相近的声音朗读新文本。58M 参数的流匹配生成器可在 CPU 上流式输出 24 kHz 音频。
 
-[English](README.md) · [在线样本试听](https://11jo17e.github.io/RillTTS-demo-page/) · [Hugging Face 模型卡](https://huggingface.co/mrjoker17/LeanTTS) 
+[English](README.md) · [在线样本试听](https://11jo17e.github.io/RillTTS-demo-page/) · [Hugging Face 模型卡](https://huggingface.co/mrjoker17/RillTTS) 
 
 ## CPU 测速
 
